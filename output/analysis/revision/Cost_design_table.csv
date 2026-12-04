@@ -1,0 +1,13 @@
+"","proportion_orientalis","n_seedlings","baseline_cost","configuration","cost_multiplier","estimated_cost"
+"1","0.1",1240,2480,"Single cluster",1,2480
+"2","0.1",1240,2480,"Transects",1.1,2728
+"3","0.1",1240,2480,"Multiple clusters",1.25,3100
+"4","0.1",1240,2480,"Dispersed",1.5,3720
+"5","0.25",3120,6240,"Single cluster",1,6240
+"6","0.25",3120,6240,"Transects",1.1,6864
+"7","0.25",3120,6240,"Multiple clusters",1.25,7800
+"8","0.25",3120,6240,"Dispersed",1.5,9360
+"9","0.4",5000,10000,"Single cluster",1,10000
+"10","0.4",5000,10000,"Transects",1.1,11000
+"11","0.4",5000,10000,"Multiple clusters",1.25,12500
+"12","0.4",5000,10000,"Dispersed",1.5,15000
