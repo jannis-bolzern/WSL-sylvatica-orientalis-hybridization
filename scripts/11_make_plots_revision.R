@@ -35,7 +35,6 @@ dir.create("C:/Users/stefanin/Dropbox/WSL_PhD/Projects/Hybridization2/manuscript
 fig_path <- "C:/Users/stefanin/Dropbox/WSL_PhD/Projects/Hybridization2/manuscript/Revision_EvoA/Figures_manuscript_revision"
 
 
-
 ## for Evolutionary applications: 
 # figure legends double-spaced on a separate sheet = CAPTION / LEGEND TEXT BELOW THE FIGUREM SUBMITTED SEPARATELY IN THE MANUSCRIPT FILE
 # final size of lettering on figures at least 1.5 mm 
@@ -1017,7 +1016,7 @@ selection <- ggplot(plot_data, aes(stage, W, color = genotype, group = genotype)
   )
 selection
 
-######## FIGURE 2 COMPOSITE #########
+######## FINAL FIGURE 2  #########
 
 # combine plots
 plot2 <- (
@@ -1053,209 +1052,7 @@ ggsave(
 
 
 
-######## fitness results (not in the manuscript) ########
-
-dt2 <- readRDS(file.path(res_path, "Fit_data_processed.RDS"))
-
-
-      ## median across individuals of each scenario and each age class (skewed distributions) - replicate level
-      fit_data_median <- dt2[,.( 
-        med_W = median(W), 
-        q25_W = quantile(W, 0.25, na.rm = T),
-        q75_W = quantile(W, 0.75, na.rm = T)
-      ),
-      by = .(sim_id, configuration, proportion_orientalis, selection_type,selection_strength, year, age_class, run, replicate) ]
-      
-      gc()
-      
-      # compare runs results (run = biological replicate of same scenario)
-      fit_data_test <- fit_data_median[
-        configuration == "Dispersed" &
-          proportion_orientalis == 0.1 &
-          selection_type == "Heterosis" &
-          selection_strength == "low" &
-          year == 100 &
-          age_class == 1
-      ]
-      kruskal.test(med_W ~ factor(run), data = fit_data_test)
-      #ggplot(data = dt_test,aes( x=factor(run), y =med_W))+ geom_point()
-      
-      # summarize across all replicates 
-      fit_data_summary <- fit_data_median[, .(
-        mean_W = mean(med_W),   
-        sd_W   = sd(med_W),
-        q10_W = quantile(med_W, 0.1, na.rm = TRUE),
-        q50_W = quantile(med_W, 0.5, na.rm = TRUE),
-        q90_W = quantile(med_W, 0.9, na.rm = TRUE)
-        
-      ),
-      by = .(configuration, proportion_orientalis, selection_type,selection_strength, year, age_class)]
-      
-      saveRDS(fit_data_summary,file.path(res_path, "Fit_data_summary_replicates.RDS") )
-      
-dt2_summary <- readRDS(file.path(res_path, "Fit_data_summary_replicates.RDS") )
-dt2$selection_type <- factor(dt2$selection_type, levels = c("Neutral","Wint > Wf1 > Wres","Wres > Wf1 > Wint","Wf1 > Wres = Wint"))
-dt2_summary$selection_type <- factor(dt2_summary$selection_type, levels = c("Neutral","Wint > Wf1 > Wres","Wres > Wf1 > Wint","Wf1 > Wres = Wint"))
-
-###############################  W over time
-
-ggplot(dt2_summary,
-       aes(year,  q50_W,
-           colour = proportion_orientalis,
-           linetype = factor(age_class),
-           fill= proportion_orientalis,
-           group = interaction(proportion_orientalis, age_class))) +
-  scale_colour_manual(values = prop_ori_palette, name = "Proportion Oriental b.") +
-  geom_line() +
-  scale_linetype_manual(values = c("solid", "dashed", "dotted"), name = "Age class") +
-  geom_ribbon(aes(ymin = q10_W, ymax = q90_W),alpha = 0.1,colour = NA) +
-  scale_fill_manual(values = prop_ori_palette) +
-  scale_y_continuous(limits=c(0.6,1))+
-  guides(fill = "none") +
-  labs(x = "Year", y = "Median W")+
-  facet_nested(configuration  ~ selection_type + selection_strength) +
-  theme_bw()
-
-
-############################### W for year 100
-
-## ALL AGE CLASSES POOLED
-dt2_median <- dt2[,.( 
-  med_W = median(W), 
-  q25_W = quantile(W, 0.25, na.rm = T),
-  q75_W = quantile(W, 0.75, na.rm = T)
-),
-by = .(sim_id, configuration, proportion_orientalis, selection_type,selection_strength, year, age_class, run, replicate) ]
-
-ggplot(subset(dt2_median,  year==100),
-       aes(configuration, med_W, fill = configuration, group = interaction(configuration))) +
-  geom_violin() +
-  geom_point(data = subset(dt2_summary,  year==100),
-             aes(x = configuration,
-                 y = q50_W,
-                 group = interaction(configuration)),
-             colour = "black",
-             size = 2,
-             position = position_dodge(width = 0.9)) +
-  scale_fill_manual(values = config_palette, name = "Configuration") +
-  #stat_compare_means(aes(group = configuration), method = "kruskal.test"  ,  label = "p.signif", hide.ns = TRUE,  label.y = 0.7) +
-  facet_nested( proportion_orientalis ~ selection_type+selection_strength ) +
-  theme_bw()+
-  labs(x="Configuration", y="Median W")+
-  theme( axis.text.x = element_text( hjust = 1,angle = 90))
-
-
-############################### spatial patterns of W: mean W across replicates 
-
-dt2_median_patch <-  readRDS(file.path(res_path, "W_median_patch.RDS") )
-dt2_median_patch_summary  <- readRDS(file.path(res_path, "W_median_patch_summary_replicates.RDS") )
-
-# select only year 2, 100 and 1000
-dt2_median_patch_summary_sub <- subset(dt2_median_patch_summary, year %in% c(100, 500))
-
-# reorder proportion orientalis 
-dt2_median_patch_summary_sub[, proportion_orientalis :=  factor(proportion_orientalis, levels = rev(sort(unique(as.numeric(as.character(proportion_orientalis))))))]
-dt2_median_patch_summary_sub$selection_type <- factor(dt2_median_patch_summary_sub$selection_type, levels = c("Neutral","Wint > Wf1 > Wres","Wres > Wf1 > Wint","Wf1 > Wres = Wint"))
-
-
-######  t = 100
-
-## SPATIAL DISTRIBUTION FOR SEEDLINGS
-ggplot(subset(dt2_median_patch_summary_sub, age_class == 1& year==100),
-       aes(x = (pop - 1) %% n_rows + 1,
-           y = n_cols - ((pop - 1) %/% n_cols + 1),
-           fill = q50_W)) +
-  geom_raster() +
-  scale_fill_viridis_c(option = "magma") +
-  facet_nested(
-    proportion_orientalis + configuration ~ selection_type + selection_strength + year
-  ) +
-  theme(
-    ggh4x.facet.nestline = element_line(size = 1),
-    strip.background = element_rect(fill = "grey90"),
-    #aspect.ratio = 1,
-    legend.position = "bottom",
-    panel.spacing.x = unit(0.1, "lines"),
-    panel.spacing.y = unit(0.1, "lines"),
-    strip.text = element_text(size = 10)
-  )+
-  labs(x = "", y = "", fill = "Median W") +
-  theme_void() +
-  labs(title = "Spatial distribution of W SEEDLINGS at t = 100") 
-
-## SPATIAL DISTRIBUTION FOR ADULTS
-ggplot(subset(dt2_median_patch_summary_sub, age_class == 3& year==100),
-       aes(x = (pop - 1) %% n_rows + 1,
-           y = n_cols - ((pop - 1) %/% n_cols + 1),
-           fill = q50_W)) +
-  geom_raster() +
-  scale_fill_viridis_c(option = "magma") +
-  facet_nested(
-    proportion_orientalis + configuration ~ selection_type + selection_strength + year
-  ) +
-  theme(
-    ggh4x.facet.nestline = element_line(size = 1),
-    strip.background = element_rect(fill = "grey90"),
-    #aspect.ratio = 1,
-    legend.position = "bottom",
-    panel.spacing.x = unit(0.1, "lines"),
-    panel.spacing.y = unit(0.1, "lines"),
-    strip.text = element_text(size = 10)
-  )+
-  labs(x = "", y = "", fill = "Median W") +
-  theme_void() +
-  labs(title = "Spatial distribution of W ADULTS at t = 100") 
-
-######  t = 500
-
-## SPATIAL DISTRIBUTION FOR SEEDLINGS
-ggplot(subset(dt2_median_patch_summary_sub, age_class == 1& year==500),
-       aes(x = (pop - 1) %% n_rows + 1,
-           y = n_cols - ((pop - 1) %/% n_cols + 1),
-           fill = q50_W)) +
-  geom_raster() +
-  scale_fill_viridis_c(option = "magma") +
-  facet_nested(
-    proportion_orientalis + configuration ~ selection_type + selection_strength + year
-  ) +
-  theme(
-    ggh4x.facet.nestline = element_line(size = 1),
-    strip.background = element_rect(fill = "grey90"),
-    #aspect.ratio = 1,
-    legend.position = "bottom",
-    panel.spacing.x = unit(0.1, "lines"),
-    panel.spacing.y = unit(0.1, "lines"),
-    strip.text = element_text(size = 10)
-  )+
-  labs(x = "", y = "", fill = "Median W") +
-  theme_void() +
-  labs(title = "Spatial distribution of W SEEDLINGS at t = 500") 
-
-## SPATIAL DISTRIBUTION FOR ADULTS
-ggplot(subset(dt2_median_patch_summary_sub, age_class == 3& year==500),
-       aes(x = (pop - 1) %% n_rows + 1,
-           y = n_cols - ((pop - 1) %/% n_cols + 1),
-           fill = q50_W)) +
-  geom_raster() +
-  scale_fill_viridis_c(option = "magma") +
-  facet_nested(
-    proportion_orientalis + configuration ~ selection_type + selection_strength + year
-  ) +
-  theme(
-    ggh4x.facet.nestline = element_line(size = 1),
-    strip.background = element_rect(fill = "grey90"),
-    #aspect.ratio = 1,
-    legend.position = "bottom",
-    panel.spacing.x = unit(0.1, "lines"),
-    panel.spacing.y = unit(0.1, "lines"),
-    strip.text = element_text(size = 10)
-  )+
-  labs(x = "", y = "", fill = "Median W") +
-  theme_void() +
-  labs(title = "Spatial distribution of W ADULTS at t = 500") 
-
-
-######## FIGURE S2  (demographic / density-regulation parameterization) ##########
+######## FIGURE S2      (demographic / density-regulation parameterization) ##########
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -1265,11 +1062,11 @@ suppressPackageStartupMessages({
   library(patchwork)
 })
 
-## ---- paths: point this at the parameterization runs ----
+## ---- paths: point this at the parameterization runs 
 param_root <- file.path("manuscript", "supplementary", "parameterization")
 runs_root  <- file.path(param_root, "parameterization_runs")
 
-## ---- which slice to summarise ----
+## ---- which slice to summarise 
 configuration          <- "dispersed"   # representative config used for calibration
 layout_run             <- 1
 p_focus                <- 25             # 25% introduction
@@ -1277,7 +1074,7 @@ gen_max                <- 1000
 max_internal_replicate <- 50
 GEN_MAX_PLOT           <- 200            # x-axis window for the figure
 
-## ---- find demography .txt files for this config + run ----
+## ---- find demography .txt files for this config + run
 run_str     <- sprintf("r%02d", as.integer(layout_run))
 demog_files <- list.files(file.path(runs_root, configuration),
                           recursive = TRUE, full.names = TRUE, pattern = "\\.txt$")
@@ -1328,7 +1125,7 @@ demog_long <- demog_long[replicate %between% c(1, max_internal_replicate) &
                            generation <= gen_max]
 if (!is.na(p_focus)) demog_long <- demog_long[ori_proportion == as.integer(p_focus)]
 
-## ---- stage labels: match the age classes used in Fig. 1b ----
+## ---- stage labels: match the age classes used in Fig. 1b 
 stage_labs <- c("pop.tot" = "Total", "a0.tot" = "Seedlings", "a1.tot" = "Saplings",
                 "a2.tot" = "Juveniles", "a3.tot" = "Adults")
 demog_long[, stage_label := stage_labs[as.character(stage)]]   # index by name, not factor code
@@ -1339,7 +1136,7 @@ stage_levels <- c("Seedlings", "Saplings", "Juveniles", "Adults")
 stage_pal <- c("Seedlings" = "#E69F00", "Saplings" = "#009E73",
                "Juveniles" = "#56B4E9", "Adults" = "#0072B2")
 
-## ---- median + IQR across replicates (per k, b, stage, generation) ----
+## ---- median + IQR across replicates (per k, b, stage, generation) 
 demog_iqr <- demog_long[
   stage_label %in% stage_levels & generation <= GEN_MAX_PLOT,
   .(med = median(N, na.rm = TRUE),
@@ -1357,7 +1154,7 @@ lab_kb <- label_bquote(rows = italic(b) == .(b), cols = italic(K) == .(k))
 
 TARGET_LO <- 40; TARGET_HI <- 60; TARGET_MID <- 50
 
-## ---- Panel A: all life stages ----
+## ---- Panel A: all life stages 
 pA <- ggplot(demog_iqr, aes(generation, colour = stage_label)) +
   geom_ribbon(aes(ymin = q25, ymax = q75, fill = stage_label),
               alpha = 0.18, linewidth = 0, show.legend = FALSE) +
@@ -1377,7 +1174,7 @@ pA <- ggplot(demog_iqr, aes(generation, colour = stage_label)) +
   theme(legend.position = "bottom",
         strip.text = element_text(size = 10))
 
-## ---- Panel B: adults only, with target band (40-60) and reference at 50 ----
+## ---- Panel B: adults only, with target band (40-60) and reference at 50 
 adult_iqr  <- demog_iqr[stage_label == "Adults"]
 facet_keys <- unique(adult_iqr[, .(k, b)])
 
@@ -1402,7 +1199,7 @@ pB <- ggplot(adult_iqr, aes(generation)) +
   theme_fig +
   theme(strip.text = element_text(size = 10))
 
-## ---- combine: A (all stages) over B (adults) ----
+## ---- combine: A (all stages) over B (adults) 
 figS2 <- pA / pB +
   plot_layout(heights = c(2, 1.35), guides = "collect") +
   plot_annotation(tag_levels = "A") &
@@ -2073,7 +1870,7 @@ ggsave(
 )
 
 
-######## FIGURE 4a           (hybrid proportions trends) ############
+######## FIGURE 4a       (hybrid proportions trends) ############
 
 dt3 <- readRDS(file.path(res_path, "Quanti_data_processed.RDS"))
 
@@ -2634,6 +2431,234 @@ ggsave(
   device = cairo_pdf
 )
 
+######## FIGURE 5  ##########
+
+suppressPackageStartupMessages({
+  library(grid)
+  library(data.table)
+  library(ggplot2)
+  library(ggh4x)
+  library(patchwork)
+  library(scales)
+})
+
+# relative to the project root (repo or Dropbox project folder)
+res_path <- "output/analysis/revision"                            # Final_dataset_replicate_level.RDS
+fig_path <- "manuscript/Revision_EvoA/Figures_manuscript_revision"
+dir.create(fig_path, recursive = TRUE, showWarnings = FALSE)
+
+SEL <- "Wint > Wf1 > Wres"         # selection scenario shown in the main figure
+
+config_palette <- c("Dispersed" = "#d7191c", "Multiple clusters" = "#E69F00",
+                    "Transects" = "#abd9e9", "Single cluster" = "#2c7bb6")
+strength_labs  <- c(low = "Low\nselection", mid = "Intermediate\nselection",
+                    high = "High\nselection")
+
+theme_fig <- theme_bw(base_size = 10) +
+  theme(axis.title = element_text(size = 11), axis.text = element_text(size = 8),
+        axis.ticks.length = unit(1.5, "mm"), strip.background = element_blank(),
+        strip.text = element_text(size = 11), legend.title = element_text(size = 9),
+        legend.text = element_text(size = 8), legend.key = element_blank(),
+        panel.grid = element_blank(), plot.tag = element_text(size = 14, face = "bold"))
+
+# ---- data, effort, Pareto front
+dt <- as.data.table(readRDS(file.path(res_path, "Final_dataset_replicate_level.RDS")))
+stopifnot(SEL %in% dt$selection_type)
+dt[, `:=`(configuration = as.character(configuration),
+          proportion_orientalis = as.character(proportion_orientalis))]
+
+# relative implementation effort: planted saplings x configuration multiplier
+# (former "estimated cost", script 08), scaled so the cheapest strategy = 1
+effort <- CJ(proportion_orientalis = c("0.1", "0.25", "0.4"),
+             configuration = names(config_palette))
+effort[, effort := c("0.1" = 1240, "0.25" = 3120, "0.4" = 5000)[proportion_orientalis] *
+         c("Single cluster" = 1, "Transects" = 1.1, "Multiple clusters" = 1.25,
+           "Dispersed" = 1.5)[configuration]]
+effort[, effort := effort / min(effort)]
+dt <- merge(dt, effort, by = c("configuration", "proportion_orientalis"), all.x = TRUE)
+
+smry <- dt[, .(med_NW = median(NW, na.rm = TRUE),
+               med_hyb_prop = median(Hyb_proportion, na.rm = TRUE),
+               effort = effort[1]),
+           by = .(selection_type, selection_strength, configuration,
+                  proportion_orientalis, year)]
+smry[configuration == "No introduction" & is.na(med_NW), med_NW := 0]
+smry[, selection_strength := factor(as.character(selection_strength), names(strength_labs))]
+
+# dominated = another strategy is at least as good on RSP, hybrid proportion and
+# effort, and strictly better on one (same rule as script 10). "No introduction"
+# has no effort and is left out: in script 10 its NA cost silently dropped
+# strategies with 0 hybrids (only years < 75 are affected).
+strat <- smry[configuration != "No introduction"]
+strat[, dominated := sapply(seq_len(.N), function(i) any(
+  med_NW >= med_NW[i] & med_hyb_prop >= med_hyb_prop[i] & effort <= effort[i] &
+    (med_NW > med_NW[i] | med_hyb_prop > med_hyb_prop[i] | effort < effort[i]))),
+  by = .(selection_type, selection_strength, year)]
+
+best <- strat[dominated == FALSE]
+best[, strategy_id := paste(configuration, proportion_orientalis, sep = "_")]
+setorder(best, selection_type, selection_strength, strategy_id, year)
+best[, segment_id := cumsum(c(TRUE, diff(year) > 20)),
+     by = .(selection_type, selection_strength, strategy_id)]
+
+# ---- panel A: RSP over time of Pareto-optimal strategies (as in script 11) ---
+neutral_area <- best[selection_type == "Neutral" & year < 700,
+                     .(ymin = quantile(med_NW, 0.1, na.rm = TRUE),
+                       ymax = quantile(med_NW, 0.9, na.rm = TRUE)), by = year]
+neutral_area <- neutral_area[, .(selection_type = SEL,
+                                 selection_strength = factor(names(strength_labs), names(strength_labs))),
+                             by = names(neutral_area)]
+
+ZOOM_YEARS <- c(100, 500)          # years shown in panel B
+zoom_gp    <- list(linetype = "dashed", colour = "grey30", linewidth = 0.4)
+
+pA <- ggplot() +
+  geom_ribbon(data = neutral_area, aes(year, ymin = ymin, ymax = ymax),
+              fill = "grey70", alpha = 0.5) +
+  geom_vline(xintercept = ZOOM_YEARS, linetype = zoom_gp$linetype,
+             colour = zoom_gp$colour, linewidth = zoom_gp$linewidth) +
+  geom_line(data = smry[configuration == "No introduction" & selection_type == SEL & year < 600],
+            aes(year, med_NW), colour = "black", linewidth = 1.3) +
+  # from year 40: before that no introduced tree is adult (zero hybrids in every
+  # strategy), and the submitted figure also starts there
+  geom_line(data = best[selection_type == SEL & year >= 40 & year < 700],
+            aes(year, med_NW, colour = configuration, linewidth = proportion_orientalis,
+                group = interaction(strategy_id, segment_id))) +
+  geom_point(data = best[selection_type == SEL & year >= 40 & year < 700],
+             aes(year, med_NW, colour = configuration), size = 0.7) +
+  scale_colour_manual(values = config_palette, name = "Configuration") +
+  scale_linewidth_manual(values = c("0.1" = 0.4, "0.25" = 0.8, "0.4" = 1.2),
+                         labels = c("0.1" = "10%", "0.25" = "25%", "0.4" = "40%"),
+                         name = "Introduction intensity") +
+  scale_x_continuous(expand = c(0, 0), limits = c(0, NA)) +
+  scale_y_continuous(expand = c(0, 0), limits = c(0, NA)) +
+  facet_nested(~ selection_type + selection_strength,
+               labeller = labeller(
+                 selection_type = as_labeller(c("Wint > Wf1 > Wres" = "W[Int]~'>'~W[F1]~'>'~W[Res]"),
+                                              label_parsed),
+                 selection_strength = strength_labs)) +
+  labs(x = "Year", y = "RSP") +
+  theme_fig + theme(panel.spacing.x = unit(4, "pt"))
+
+# ---- panel B: one column per intensity, t = 100 and t = 500
+b_dat <- strat[selection_type == SEL & year %in% c(100, 500)]
+b_dat[, `:=`(
+  intensity = factor(paste0(as.numeric(proportion_orientalis) * 100, "%"),
+                     levels = c("10%", "25%", "40%")),
+  status    = factor(ifelse(dominated, "Dominated", "Pareto-optimal"),
+                     levels = c("Pareto-optimal", "Dominated")))]
+
+# one facet column per selection strength x intensity, labelled by intensity
+# only: selection strength is shown by panel A right above (zoom lines)
+col_levels <- paste(rep(names(strength_labs), each = 3), levels(b_dat$intensity))
+col_labs   <- setNames(rep(levels(b_dat$intensity), 3), col_levels)
+b_dat[, col := factor(paste(selection_strength, intensity), col_levels)]
+
+# no-introduction RSP at t = 100, repeated in every intensity column
+no_intro <- smry[configuration == "No introduction" & selection_type == SEL & year == 100,
+                 .(intensity = levels(b_dat$intensity)),
+                 by = .(selection_strength, year, med_NW)]
+no_intro[, col := factor(paste(selection_strength, intensity), col_levels)]
+
+pB <- ggplot(b_dat, aes(effort, med_NW)) +
+  geom_hline(data = no_intro, aes(yintercept = med_NW, linetype = "No introduction"),
+             linewidth = 0.4) +
+  geom_point(aes(colour = configuration, size = med_hyb_prop, shape = status),
+             stroke = 0.7) +
+  scale_colour_manual(values = config_palette, guide = "none") +
+  scale_shape_manual(values = c("Pareto-optimal" = 16, "Dominated" = 1), name = NULL) +
+  scale_size_area(max_size = 6, limits = c(0, 1), breaks = c(0.1, 0.5, 1),
+                  labels = percent, name = "Hybrid\nproportion") +
+  scale_linetype_manual(values = "dashed", name = NULL) +
+  # effort is a theoretical index: no ticks, an arrow per selection strength
+  # is drawn under the panels instead (see draw_fig5)
+  scale_x_continuous(breaks = NULL, expand = expansion(mult = 0.2)) +
+  scale_y_continuous(expand = expansion(mult = 0.12)) +
+  facet_nested(year ~ col, scales = "free",
+               labeller = labeller(col = col_labs,
+                                   year = c("100" = "t = 100", "500" = "t = 500"))) +
+  labs(x = NULL, y = "RSP") +
+  guides(shape = guide_legend(order = 1, override.aes = list(size = 3)),
+         size = guide_legend(order = 2), linetype = guide_legend(order = 3)) +
+  theme_fig +
+  theme(panel.spacing.x = unit(rep(c(2, 2, 10), length.out = 8), "pt"),
+        panel.spacing.y = unit(24, "pt"), strip.text.x = element_text(size = 9),
+        plot.margin = margin(t = 18, r = 5.5, b = 36, l = 5.5))   # room for the arrows
+
+# ---- combine
+fig5 <- (pA / pB) + plot_layout(heights = c(0.8, 1.2)) +
+  plot_annotation(tag_levels = "A")
+
+# ---- zoom lines from panel A to panel B
+# Drawn on the finished layout from the real panel positions, so they follow
+# any change in size or spacing. t = 100 fans out to the top row of B,
+# t = 500 to the bottom row (from the gap between the rows).
+vp_boxes <- function(pattern) {
+  v <- grid.ls(grobs = FALSE, viewports = TRUE, print = FALSE)
+  k <- v$type == "vpListing" & grepl(pattern, v$name)
+  paths <- sub("^ROOT::", "", paste(v$vpPath[k], v$name[k], sep = "::"))
+  b <- t(vapply(paths, function(p) {
+    downViewport(do.call(vpPath, as.list(strsplit(p, "::")[[1]])))
+    l <- deviceLoc(unit(0:1, "npc"), unit(0:1, "npc"))
+    upViewport(0)
+    as.numeric(c(l$x, l$y))
+  }, numeric(4)))
+  unique(setNames(as.data.table(round(b, 4)), c("x0", "x1", "y0", "y1")))
+}
+
+draw_fig5 <- function() {
+  grid.newpage()
+  grid.draw(patchworkGrob(fig5))
+  grid.force()
+  pan <- vp_boxes("^panel-\\d+-\\d+\\.")
+  a   <- pan[y0 == max(y0)][order(x0)]                       # panel A (3 panels)
+  b   <- pan[y1 < min(a$y0)]                                  # panel B (2 x 9)
+  b[, row := frank(-y1, ties.method = "dense")]
+  setorder(b, row, x0)
+  b[, grp := rep(1:3, each = 3), by = row]
+  strip_top <- max(vp_boxes("^strip-t-\\d+\\.")[y1 < min(a$y0), y1])
+  xlab_a    <- vp_boxes("^xlab-b\\.")[y0 == max(y0)]          # "Year" in panel A
+  fan1      <- xlab_a$y0 - 0.04
+  xr        <- ggplot_build(pA)$layout$panel_params[[1]]$x.range
+  gp        <- gpar(lty = zoom_gp$linetype, col = zoom_gp$colour,
+                    lwd = zoom_gp$linewidth * .pt)
+  seg <- function(x0, y0, x1, y1) grid.segments(x0, y0, x1, y1, default.units = "in", gp = gp)
+  for (s in 1:3) {
+    xt <- a$x0[s] + (ZOOM_YEARS - xr[1]) / diff(xr) * (a$x1[s] - a$x0[s])
+    r1 <- b[row == 1 & grp == s]
+    r2 <- b[row == 2 & grp == s]
+    # both lines continue below panel A
+    seg(xt, min(a$y0), xt, fan1)
+    # t = 100 -> top row of B (top of the intensity labels)
+    seg(xt[1], fan1, min(r1$x0), strip_top)
+    seg(xt[1], fan1, max(r1$x1), strip_top)
+    # t = 500 -> bottom row of B, from the gap between the rows
+    fan2 <- min(r1$y0) - 0.45 * (min(r1$y0) - max(r2$y1))
+    seg(xt[2], min(r1$y0), xt[2], fan2)
+    seg(xt[2], fan2, min(r2$x0), max(r2$y1))
+    seg(xt[2], fan2, max(r2$x1), max(r2$y1))
+    # effort arrow under each selection strength: effort increases across the
+    # three intensity panels, then starts again in the next group
+    w <- max(r2$x1) - min(r2$x0)
+    grid.segments(min(r2$x0) + 0.04 * w, min(r2$y0) - 0.12,
+                  max(r2$x1) - 0.04 * w, min(r2$y0) - 0.12, default.units = "in",
+                  arrow = arrow(length = unit(2.5, "mm"), type = "closed"),
+                  gp = gpar(col = "black", fill = "black", lwd = 1.5))
+  }
+  grid.text("Increasing implementation effort",
+            x = unit(mean(range(b$x0, b$x1)), "in"), y = unit(min(b$y0) - 0.33, "in"),
+            gp = gpar(fontsize = 11, fontface = "bold.italic"))
+}
+
+# ---- save 
+W <- 10; H <- 8.5
+png(file.path(fig_path, "Figure5.png"), width = W, height = H, units = "in", res = 600)
+draw_fig5(); invisible(dev.off())
+cairo_pdf(file.path(fig_path, "Figure5.pdf"), width = W, height = H)
+draw_fig5(); invisible(dev.off())
+
+
+
 ######## FINAL FIGURE S6 ############
 
 figS6 <- (hybprop_trend_supp / 
@@ -2668,7 +2693,7 @@ ggsave(
   device = cairo_pdf
 )
 
-######## FIGURE S7       (spatial patterns of % orientalis genotype at t = 100) ###############
+######## FIGURE S7          (spatial patterns of % introduced genotype at t = 100) ###############
 
 dt <- readRDS(file.path(res_path, "Orientalis_genot_patch_summary_replicates.RDS") )
 dt$selection_type <- factor(dt$selection_type, levels = c("Neutral","Wint > Wf1 > Wres","Wres > Wf1 > Wint","Wf1 > Wres = Wint"))
@@ -2743,395 +2768,271 @@ ggsave(
 
 
 
-######## FIGURE 5a           (pareto optimization trends) ##########
 
-best_str <- readRDS(file.path(res_path, "Pareto_frontier_by_year.RDS"))
 
-## get neutral data to plot under
-neutral_data <- best_str %>%
-  dplyr::filter(selection_type == "Neutral",
-                year < 700 )
+######## FIGURE S8 ##########
 
-non_neutral <- best_str %>%
-  dplyr::filter(selection_type != "Neutral",
-                year < 700)
+suppressPackageStartupMessages({
+  library(grid)
+  library(data.table)
+  library(ggplot2)
+  library(ggh4x)
+  library(patchwork)
+  library(scales)
+})
 
-facet_combos <- non_neutral %>%
-  dplyr::distinct(selection_type, selection_strength)
-neutral_expanded <- merge( neutral_data, facet_combos, by = NULL)
 
-non_neutral$selection_type <- factor(non_neutral$selection_type, levels = c("Neutral","Wint > Wf1 > Wres","Wres > Wf1 > Wint","Wf1 > Wres = Wint"))
 
-## neutral grey area band
-setDT(neutral_expanded)
-neutral_area <-  neutral_expanded[
-  selection_type.y == "Wint > Wf1 > Wres",
-  .(
-    ymin = quantile(med_NW, 0.1, na.rm = TRUE),
-    ymax = quantile(med_NW, 0.9, na.rm = TRUE),
-    ymed = median(med_NW, na.rm = TRUE)
-  ),
-  by = .(year, selection_strength.y)
+SEL <- c("Wres > Wf1 > Wint",
+         "Wf1 > Wres = Wint")
+
+selection_labs <- c(
+  "Wres > Wf1 > Wint" = "W[Res]~'>'~W[F1]~'>'~W[Int]",
+  "Wf1 > Wres = Wint" = "W[F1]~'>'~W[Res]~'='~W[Int]"
+)
+
+strength_labs <- c(
+  low = "Low\nselection",
+  mid = "Intermediate\nselection",
+  high = "High\nselection"
+)
+
+n_groups <- length(SEL) * length(strength_labs)
+
+
+theme_fig <- theme_bw(base_size = 10) +
+  theme(axis.title = element_text(size = 11), axis.text = element_text(size = 8),
+        axis.ticks.length = unit(1.5, "mm"), strip.background = element_blank(),
+        strip.text = element_text(size = 11), legend.title = element_text(size = 9),
+        legend.text = element_text(size = 8), legend.key = element_blank(),
+        panel.grid = element_blank(), plot.tag = element_text(size = 14, face = "bold"))
+
+# ---- data, effort, Pareto front 
+dt <- as.data.table(readRDS(file.path(res_path, "Final_dataset_replicate_level.RDS")))
+stopifnot(SEL %in% dt$selection_type)
+dt[, `:=`(configuration = as.character(configuration),
+          proportion_orientalis = as.character(proportion_orientalis))]
+
+# relative implementation effort: planted saplings x configuration multiplier
+# (former "estimated cost", script 08), scaled so the cheapest strategy = 1
+effort <- CJ(proportion_orientalis = c("0.1", "0.25", "0.4"),
+             configuration = names(config_palette))
+effort[, effort := c("0.1" = 1240, "0.25" = 3120, "0.4" = 5000)[proportion_orientalis] *
+         c("Single cluster" = 1, "Transects" = 1.1, "Multiple clusters" = 1.25,
+           "Dispersed" = 1.5)[configuration]]
+effort[, effort := effort / min(effort)]
+dt <- merge(dt, effort, by = c("configuration", "proportion_orientalis"), all.x = TRUE)
+
+smry <- dt[, .(med_NW = median(NW, na.rm = TRUE),
+               med_hyb_prop = median(Hyb_proportion, na.rm = TRUE),
+               effort = effort[1]),
+           by = .(selection_type, selection_strength, configuration,
+                  proportion_orientalis, year)]
+smry[configuration == "No introduction" & is.na(med_NW), med_NW := 0]
+smry[, selection_strength := factor(as.character(selection_strength), names(strength_labs))]
+
+# dominated = another strategy is at least as good on RSP, hybrid proportion and
+# effort, and strictly better on one (same rule as script 10). "No introduction"
+# has no effort and is left out: in script 10 its NA cost silently dropped
+# strategies with 0 hybrids (only years < 75 are affected).
+strat <- smry[configuration != "No introduction"]
+strat[, dominated := sapply(seq_len(.N), function(i) any(
+  med_NW >= med_NW[i] & med_hyb_prop >= med_hyb_prop[i] & effort <= effort[i] &
+    (med_NW > med_NW[i] | med_hyb_prop > med_hyb_prop[i] | effort < effort[i]))),
+  by = .(selection_type, selection_strength, year)]
+
+best <- strat[dominated == FALSE]
+best[, strategy_id := paste(configuration, proportion_orientalis, sep = "_")]
+setorder(best, selection_type, selection_strength, strategy_id, year)
+best[, segment_id := cumsum(c(TRUE, diff(year) > 20)),
+     by = .(selection_type, selection_strength, strategy_id)]
+
+# ---- panel A: RSP over time of Pareto-optimal strategies (as in script 11) 
+neutral_area <- best[selection_type == "Neutral" & year < 700,.(ymin = quantile(med_NW, 0.1, na.rm = TRUE),ymax = quantile(med_NW, 0.9, na.rm = TRUE)), by = year]
+neutral_area <- neutral_area[, CJ(selection_type = SEL,selection_strength = names(strength_labs),sorted = FALSE),by = .(year, ymin, ymax)]
+neutral_area[, selection_type := factor(selection_type, levels = SEL)]
+neutral_area[, selection_strength := factor(selection_strength, levels = names(strength_labs))]
+
+ZOOM_YEARS <- c(100, 500)          # years shown in panel B
+zoom_gp    <- list(linetype = "dashed", colour = "grey30", linewidth = 0.4)
+
+smry[, selection_type := factor(selection_type,
+                                levels = c("Neutral", SEL))]
+
+best[, selection_type := factor(selection_type,
+                                levels = c("Neutral", SEL))]
+
+pA <- ggplot() +
+  geom_ribbon(data = neutral_area, aes(year, ymin = ymin, ymax = ymax),
+              fill = "grey70", alpha = 0.5) +
+  geom_vline(xintercept = ZOOM_YEARS, linetype = zoom_gp$linetype,
+             colour = zoom_gp$colour, linewidth = zoom_gp$linewidth) +
+  geom_line(data = smry[configuration == "No introduction" & selection_type %in% SEL & year < 600],
+            aes(year, med_NW), colour = "black", linewidth = 1.3) +
+  # from year 40: before that no introduced tree is adult (zero hybrids in every
+  # strategy), and the submitted figure also starts there
+  geom_line(data = best[selection_type %in% SEL & year >= 40 & year < 700],
+            aes(year, med_NW, colour = configuration, linewidth = proportion_orientalis,
+                group = interaction(strategy_id, segment_id))) +
+  geom_point(data = best[selection_type %in% SEL & year >= 40 & year < 700],
+             aes(year, med_NW, colour = configuration), size = 0.7) +
+  scale_colour_manual(values = config_palette, name = "Configuration") +
+  scale_linewidth_manual(values = c("0.1" = 0.4, "0.25" = 0.8, "0.4" = 1.2),
+                         labels = c("0.1" = "10%", "0.25" = "25%", "0.4" = "40%"),
+                         name = "Introduction intensity") +
+  scale_x_continuous(expand = c(0, 0), limits = c(0, NA)) +
+  scale_y_continuous(expand = c(0, 0), limits = c(0, NA)) +
+  facet_nested(~ selection_type + selection_strength,
+               labeller = labeller(
+                 selection_type = as_labeller(selection_labs, label_parsed),
+                 selection_strength = strength_labs
+               )) +
+  labs(x = "Year", y = "RSP") +
+  theme_fig + theme(panel.spacing.x = unit(4, "pt"))
+
+# ---- panel B: one column per intensity, t = 100 and t = 500 
+b_dat <- strat[selection_type %in% SEL & year %in% c(100, 500)]
+b_dat[, `:=`(
+  intensity = factor(paste0(as.numeric(proportion_orientalis) * 100, "%"),
+                     levels = c("10%", "25%", "40%")),
+  status    = factor(ifelse(dominated, "Dominated", "Pareto-optimal"),
+                     levels = c("Pareto-optimal", "Dominated")))]
+
+# Generate all 18 facet columns in the correct order
+col_grid <- CJ(
+  selection_type = SEL,
+  selection_strength = names(strength_labs),
+  intensity = levels(b_dat$intensity),
+  sorted = FALSE
+)
+
+col_grid[, col := paste(selection_type,
+                        selection_strength,
+                        intensity,
+                        sep = "_")]
+
+col_levels <- col_grid$col
+
+# Display only introduction intensity in the facet labels
+col_labs <- setNames(col_grid$intensity, col_levels)
+
+b_dat[, col := factor(
+  paste(selection_type, selection_strength, intensity, sep = "_"),
+  levels = col_levels
+)]
+
+# No-introduction reference
+no_intro <- smry[
+  configuration == "No introduction" &
+    selection_type %in% SEL &
+    year == 100,
+  .(intensity = levels(b_dat$intensity)),
+  by = .(selection_type, selection_strength, year, med_NW)
 ]
 
-
-pareto_A_main <- ggplot() +
-  # neutral baseline in all facets
-  geom_ribbon(data = neutral_area,
-              aes(x = year,
-                  ymin = ymin,
-                  ymax = ymax,
-                  group = selection_strength.y),
-              inherit.aes = FALSE,
-              fill = "grey70",
-              alpha = 0.5) +
-  # median NW for case of No introduction
-  geom_line(data = subset(dt_merged_summary,configuration=="No introduction"& year <600),
-            aes(x = year,
-                y = med_NW),
-            color = "black",
-            linewidth = 1.3) +
-  # non-neutral best strategies
-  geom_line(
-    data = subset(non_neutral, selection_type == "Wint > Wf1 > Wres"),
-    aes(x = year,
-        y = med_NW,
-        color = configuration,
-        linewidth = proportion_orientalis,  
-        group = interaction(strategy_id, segment_id)),
-  ) +
-  
-  geom_point(data = subset(non_neutral,selection_type == "Wint > Wf1 > Wres"),
-             aes(x = year,
-                 y = med_NW,
-                 color = configuration,
-                 group = interaction(strategy_id, segment_id)),
-             size = 0.7) +
-  #geom_vline(xintercept = c(100, 500),  linetype= "dashed", color = "black")+
-  
-  scale_color_manual(values = config_palette, name = "Configuration") +
-  scale_linewidth_manual(values = c( "0.1" = 0.4,"0.25" = 0.8, "0.4" = 1.2),labels = c("0.1" = "10%", "0.25" = "25%", "0.4" = "40%"),name = "Introduction Intensity" )+
-  scale_x_continuous(expand = c(0, 0), limits = c(0, NA)) +
-  scale_y_continuous(expand = c(0, 0), limits = c(0, NA)) +
-  facet_nested( ~ selection_type +selection_strength, labeller = labeller(
-    selection_strength = c("low"="Low\nselection", "mid"="Intermediate \nselection", "high"="High\nselection"),
-    selection_type = as_labeller(c(
-      "Neutral" = "Neutral",
-      "Wint > Wf1 > Wres" = "W[Int]~'>'~W[F1]~'>'~W[Res]",
-      "Wres > Wf1 > Wint" = "W[Res]~'>'~W[F1]~'>'~W[Int]",
-      "Wf1 > Wres = Wint" = "W[F1]~'>'~W[Res]~'='~W[Int]"
-    ), label_parsed))) +
-  labs(
-    x = "Year",
-    y = "RSP"
-  )+
-  theme_fig+
-  theme(panel.spacing.x = unit(4, "pt"),
-        legend.key.spacing.y = unit(0.03, "cm"), 
-        legend.position = "right")
-
-pareto_A_main
+no_intro[, col := factor(
+  paste(selection_type, selection_strength, intensity, sep = "_"),
+  levels = col_levels
+)]
 
 
-######## FIGURE S8a      (pareto optimization trends) ##########
 
-# plot along time
-pareto_A_supp <-ggplot() +
-  # neutral baseline in all facets
-  geom_ribbon(data = neutral_area,
-              aes(x = year,
-                  ymin = ymin,
-                  ymax = ymax,
-                  group = selection_strength.y),
-              inherit.aes = FALSE,
-              fill = "grey70",
-              alpha = 0.5) +
-  
-  # non-neutral strategies
-  geom_line(data = subset(non_neutral,selection_type != "Wint > Wf1 > Wres"),
-            aes(x = year,
-                y = med_NW,
-                color = configuration,
-                linewidth = proportion_orientalis,  
-                group = interaction(strategy_id, segment_id)),
-  ) +
-  
-  geom_point(data = subset(non_neutral,selection_type != "Wint > Wf1 > Wres"),
-             aes(x = year,
-                 y = med_NW,
-                 color = configuration, linetype = proportion_orientalis, 
-                 group = interaction(strategy_id, segment_id)),
-             size = 0.7) +
-  #geom_vline(xintercept = c(100, 500),  linetype= "dashed", color = "black")+
-  
-  facet_nested( ~ selection_type + selection_strength, scales = "free_y", 
-                labeller = labeller( selection_strength = c("low"="Low\nselection", "mid"="Intermediate \nselection", "high"="High\nselection"),
-                                     selection_type = as_labeller(c(
-                                       "Neutral" = "Neutral",
-                                       "Wint > Wf1 > Wres" = "W[Int]~'>'~W[F1]~'>'~W[Res]",
-                                       "Wres > Wf1 > Wint" = "W[Res]~'>'~W[F1]~'>'~W[Int]",
-                                       "Wf1 > Wres = Wint" = "W[F1]~'>'~W[Res]~'='~W[Int]"
-                                     ), label_parsed)
-                                     
-                )) +
-  scale_linewidth_manual(values = c( "0.1" = 0.4,"0.25" = 0.8, "0.4" = 1.2),labels = c("0.1" = "10%", "0.25" = "25%", "0.4" = "40%"),name = "Introduction Intensity" )+
-  scale_x_continuous(expand = c(0, 0), limits = c(0, NA)) +
-  scale_y_continuous(expand = c(0, 0), limits = c(0, NA)) +
-  scale_color_manual(values = config_palette, name = "Configuration") +
-  labs(
-    x = "Year",
-    y = "RSP"
-  )+
+pB <- ggplot(b_dat, aes(effort, med_NW)) +
+  geom_hline(data = no_intro, aes(yintercept = med_NW, linetype = "No introduction"),
+             linewidth = 0.4) +
+  geom_point(aes(colour = configuration, size = med_hyb_prop, shape = status),
+             stroke = 0.7) +
+  scale_colour_manual(values = config_palette, guide = "none") +
+  scale_shape_manual(values = c("Pareto-optimal" = 16, "Dominated" = 1), name = NULL) +
+  scale_size_area(max_size = 6, limits = c(0, 1), breaks = c(0.1, 0.5, 1),
+                  labels = percent, name = "Hybrid\nproportion") +
+  scale_linetype_manual(values = "dashed", name = NULL) +
+  # effort is a theoretical index: no ticks, an arrow per selection strength
+  # is drawn under the panels instead (see draw_fig5)
+  scale_x_continuous(breaks = NULL, expand = expansion(mult = 0.2)) +
+  scale_y_continuous(expand = expansion(mult = 0.12)) +
+  facet_nested(year ~ col, scales = "free",
+               labeller = labeller(col = col_labs,
+                                   year = c("100" = "t = 100", "500" = "t = 500"))) +
+  labs(x = NULL, y = "RSP") +
+  guides(shape = guide_legend(order = 1, override.aes = list(size = 3)),
+         size = guide_legend(order = 2), linetype = guide_legend(order = 3)) +
   theme_fig +
-  theme(  ggh4x.facet.nestline = element_line(size = 1),
-          panel.spacing.x = unit(4, "pt"),
-          legend.key.spacing.y = unit(0.03, "cm"), 
-          legend.position = "right")
+  theme(panel.spacing.x = unit(rep(c(2, 2, 10), length.out = length(col_levels) - 1), "pt"),
+        panel.spacing.y = unit(24, "pt"), strip.text.x = element_text(size = 9),
+        plot.margin = margin(t = 18, r = 5.5, b = 36, l = 5.5))   # room for the arrows
+
+# ---- combine 
+fig5 <- (pA / pB) + plot_layout(heights = c(0.8, 1.2)) +
+  plot_annotation(tag_levels = "A")
+
+# ---- zoom lines from panel A to panel B 
+# Drawn on the finished layout from the real panel positions, so they follow
+# any change in size or spacing. t = 100 fans out to the top row of B,
+# t = 500 to the bottom row (from the gap between the rows).
+vp_boxes <- function(pattern) {
+  v <- grid.ls(grobs = FALSE, viewports = TRUE, print = FALSE)
+  k <- v$type == "vpListing" & grepl(pattern, v$name)
+  paths <- sub("^ROOT::", "", paste(v$vpPath[k], v$name[k], sep = "::"))
+  b <- t(vapply(paths, function(p) {
+    downViewport(do.call(vpPath, as.list(strsplit(p, "::")[[1]])))
+    l <- deviceLoc(unit(0:1, "npc"), unit(0:1, "npc"))
+    upViewport(0)
+    as.numeric(c(l$x, l$y))
+  }, numeric(4)))
+  unique(setNames(as.data.table(round(b, 4)), c("x0", "x1", "y0", "y1")))
+}
+
+draw_fig5 <- function() {
+  grid.newpage()
+  grid.draw(patchworkGrob(fig5))
+  grid.force()
+  pan <- vp_boxes("^panel-\\d+-\\d+\\.")
+  a   <- pan[y0 == max(y0)][order(x0)]                       # panel A (3 panels)
+  b   <- pan[y1 < min(a$y0)]                                  # panel B (2 x 9)
+  b[, row := frank(-y1, ties.method = "dense")]
+  setorder(b, row, x0)
+  b[, grp := rep(seq_len(n_groups), each = 3), by = row]
+  strip_top <- max(vp_boxes("^strip-t-\\d+\\.")[y1 < min(a$y0), y1])
+  xlab_a    <- vp_boxes("^xlab-b\\.")[y0 == max(y0)]          # "Year" in panel A
+  fan1      <- xlab_a$y0 - 0.04
+  xr        <- ggplot_build(pA)$layout$panel_params[[1]]$x.range
+  gp        <- gpar(lty = zoom_gp$linetype, col = zoom_gp$colour,
+                    lwd = zoom_gp$linewidth * .pt)
+  seg <- function(x0, y0, x1, y1) grid.segments(x0, y0, x1, y1, default.units = "in", gp = gp)
+  for (s in seq_len(n_groups)) {
+    xt <- a$x0[s] + (ZOOM_YEARS - xr[1]) / diff(xr) * (a$x1[s] - a$x0[s])
+    r1 <- b[row == 1 & grp == s]
+    r2 <- b[row == 2 & grp == s]
+    # both lines continue below panel A
+    seg(xt, min(a$y0), xt, fan1)
+    # t = 100 -> top row of B (top of the intensity labels)
+    seg(xt[1], fan1, min(r1$x0), strip_top)
+    seg(xt[1], fan1, max(r1$x1), strip_top)
+    # t = 500 -> bottom row of B, from the gap between the rows
+    fan2 <- min(r1$y0) - 0.45 * (min(r1$y0) - max(r2$y1))
+    seg(xt[2], min(r1$y0), xt[2], fan2)
+    seg(xt[2], fan2, min(r2$x0), max(r2$y1))
+    seg(xt[2], fan2, max(r2$x1), max(r2$y1))
+    # effort arrow under each selection strength: effort increases across the
+    # three intensity panels, then starts again in the next group
+    w <- max(r2$x1) - min(r2$x0)
+    grid.segments(min(r2$x0) + 0.04 * w, min(r2$y0) - 0.12,
+                  max(r2$x1) - 0.04 * w, min(r2$y0) - 0.12, default.units = "in",
+                  arrow = arrow(length = unit(2.5, "mm"), type = "closed"),
+                  gp = gpar(col = "black", fill = "black", lwd = 1.5))
+  }
+  grid.text("Increasing implementation effort",
+            x = unit(mean(range(b$x0, b$x1)), "in"), y = unit(min(b$y0) - 0.33, "in"),
+            gp = gpar(fontsize = 11, fontface = "bold.italic"))
+}
+
+# ---- save 
+W <- 20; H <- 8.5
+png(file.path(fig_path, "FigureS8.png"), width = W, height = H, units = "in", res = 600)
+draw_fig5(); invisible(dev.off())
+cairo_pdf(file.path(fig_path, "FigureS8.pdf"), width = W, height = H)
+draw_fig5(); invisible(dev.off())
 
 
-pareto_A_supp
-
-
-######## FIGURE 5b           (pareto opt at t=100,500 ) ##############
-
-dt_merged_summary$selection_type <- factor(dt_merged_summary$selection_type, levels = c("Neutral","Wint > Wf1 > Wres","Wres > Wf1 > Wint","Wf1 > Wres = Wint"))
-best_str$selection_type <- factor(best_str$selection_type, levels = c("Neutral","Wint > Wf1 > Wres","Wres > Wf1 > Wint","Wf1 > Wres = Wint"))
-range_vals <- range(best_str$med_hyb_prop, na.rm = TRUE)
-
-# get the min (+10% otherwise 0 disappears), mid and max hybrid proportions values for legend
-legend_vals <- c(
-  round(range_vals[1], 2)+1/10, 
-  round(mean(range_vals), 2),
-  round(range_vals[2], 2)
-)
-
-# remove "No introduction" scenario -- keep only selection against slyvatica
-dt_sub <- subset(dt_merged_summary,year %in% c(100,500) & selection_type %in% c("Wint > Wf1 > Wres")& configuration!= "No introduction")
-best_sub <- subset(best_str,year %in% c(100,500)& selection_type %in% c("Wint > Wf1 > Wres")& configuration!= "No introduction")
-
-
-pareto_B_main <- ggplot(best_sub, aes(x = med_cost, y = med_NW)) +
-  geom_point(data = dt_sub,
-             aes(x = med_cost, y = med_NW),
-             inherit.aes = FALSE,
-             color = "black",
-             alpha = 0.7)+
-  
-  geom_point(data = best_sub,aes(size = med_hyb_prop, color = configuration,shape = factor(proportion_orientalis) ), alpha = 1)+
-  #geom_line(data = best_sub, aes(group = interaction(selection_type, selection_strength)),color = "red") +
-  #geom_text(data =best_sub, aes(label = proportion_orientalis), vjust = -0.8) +
-  
-  ## point for no introduction 
-  geom_point(data = subset(dt_merged_summary,configuration=="No introduction"& year ==100),
-             aes(x = year,
-                 y = med_NW),
-             color = "black",
-             shape = 4, size = 2) +
-  scale_color_manual(values = config_palette, name = "Configuration") +
-  scale_size_continuous(
-    name = "Hybrid proportion",
-    breaks = legend_vals,
-    labels = scales::percent_format(accuracy = 1),
-    range = c(2, 10)
-  )+
-  scale_shape_manual( name = "Introduction Intensity", values = c(1, 10, 16),  labels = c("0.1" = "10%", "0.25" = "25%", "0.4" = "40%") ) +
-  
-  labs(y = "RSP",
-       x = "Estimated cost") +
-  facet_nested(year ~  selection_strength, scales = "free_y", 
-               labeller = labeller(selection_strength = c("low"="Low\nselection", "mid"="Intermediate \nselection", "high"="High\nselection"),
-                                   year = c("100"="t = 100", "500"="t = 500"))) +
-  #theme_fig+
-  theme(
-    panel.background = element_rect(fill = "white"),
-    panel.grid.major = element_blank(),
-    panel.grid.minor = element_blank(),
-    panel.spacing.x = unit(4, "pt"),
-    panel.spacing.y = unit(35, "pt"),
-    panel.border = element_rect(fill = NA,linewidth = 1,linetype = "dashed"),
-    axis.line = element_blank(),
-    
-    strip.text = element_text(),
-    strip.background = element_rect(fill = "white"),
-    legend.key = element_rect(colour = "white"),
-    legend.key.spacing.y = unit(0.05, "cm"),
-    legend.position = "right",
-    legend.title = element_text(size = 9),
-    legend.text  = element_text(size = 8),
-    plot.title = element_text(hjust = 0.5)
-  )
-
-pareto_B_main
-
-
-
-## add arrow? 
-
-
-#  arrow
-arrow_grob <- grid::segmentsGrob(
-  x0 = 0.4, x1 = 0.6,
-  y0 = 0.05, y1 = 0.05,
-  arrow = grid::arrow(length = unit(3, "mm"), type = "closed"),
-  gp = grid::gpar(col = "black", fill = "black", lwd = 1.5)
-)
-
-# remove legends (before wrap)
-pareto_B_main2 <- cowplot::ggdraw(pareto_B_main + theme(    axis.text.x = element_blank(),
-                                               axis.ticks.x = element_blank())) +
-  cowplot::draw_grob(arrow_grob)
-
-
-
-######## FIGURE S8b      (pareto opt at t=100) ##############
-
-dt_sub2 <- subset(dt_merged_summary,year %in% c(100,500) & selection_type %in% c("Wres > Wf1 > Wint", "Wf1 > Wres = Wint") & configuration!= "No introduction")
-best_sub2 <- subset(best_str,year %in% c(100,500)& selection_type %in% c("Wres > Wf1 > Wint", "Wf1 > Wres = Wint")& configuration!= "No introduction")
-
-pareto_B_supp <-  ggplot(dt_sub2, aes(x = med_cost, y = med_NW)) +
-  geom_point(color = "black",alpha = 0.7) +
-  geom_point(data = best_sub2,aes(size = med_hyb_prop, color = configuration,shape = factor(proportion_orientalis)  ), alpha = 1)+
-  
-  
-  #geom_line(data = best_sub2, aes(group = interaction(selection_type, selection_strength)),color = "red") +
-  #geom_text(data =best_sub2, aes(label = proportion_orientalis), vjust = -0.9) +
-  scale_color_manual(values = config_palette, name = "Configuration") +
-  scale_size_continuous(
-    name = "Hybrid proportion",
-    breaks = legend_vals,
-    labels = scales::percent_format(accuracy = 1),
-    range = c(1, 10)
-  )+
-  scale_shape_manual(
-    name = "Introduction Intensity",
-    values = c(1, 10, 16),  labels = c("0.1" = "10%", "0.25" = "25%", "0.4" = "40%") 
-    #labels = scales::percent_format(accuracy = 1)
-  ) +
-  
-  labs(y = "RSP",
-       x = "Estimated cost") +
-  facet_nested(year ~ selection_type + selection_strength, scales = "free_y",    
-               labeller = labeller(selection_strength =  c("low"="Low\nselection", "mid"="Intermediate \nselection", "high"="High\nselection"),year = c("100"="t = 100", "500"="t = 500"),
-                                   selection_type = as_labeller(c(
-                                     "Neutral" = "Neutral",
-                                     "Wint > Wf1 > Wres" = "W[Int]~'>'~W[F1]~'>'~W[Res]",
-                                     "Wres > Wf1 > Wint" = "W[Res]~'>'~W[F1]~'>'~W[Int]",
-                                     "Wf1 > Wres = Wint" = "W[F1]~'>'~W[Res]~'='~W[Int]"
-                                   ), label_parsed))) +
-  #theme_fig+
-  theme(
-    panel.background = element_rect(fill = "white"),
-    panel.grid.major = element_blank(),
-    panel.grid.minor = element_blank(),
-    panel.spacing.x = unit(4, "pt"),
-    panel.spacing.y = unit(35, "pt"),
-    panel.border = element_rect(fill = NA,linewidth = 1,linetype = "dashed"),
-    axis.line = element_blank(),
-    
-    strip.text = element_text(),
-    strip.background = element_rect(fill = "white"),
-    legend.key = element_rect(colour = "white"),
-    legend.key.spacing.y = unit(0.05, "cm"),
-    legend.position = "right",
-    legend.title = element_text(size = 9),
-    legend.text  = element_text(size = 8),
-    plot.title = element_text(hjust = 0.5)
-  )
-
-
-pareto_B_supp
-
-
-
-######## FINAL FIGURE 5      (pareto optimization) #############
-
-pareto_A_leg <- pareto_A_main +
-  theme(
-    legend.position = c(1.02, 0.5),
-    legend.justification = c(0, 0.5),
-    plot.margin = margin(b = 10, r = 90)
-  )
-
-pareto_B_leg <- pareto_B_main +
-  theme(
-    strip.text.x = element_blank(),
-    legend.position = c(1.02, 0.5),
-    legend.justification = c(0, 0.5),
-    plot.margin = margin(r = 80)
-  )
-
-pareto_main <- (pareto_A_leg / pareto_B_leg) +
-  plot_layout(heights = c(0.8, 1.2)) +
-  plot_annotation(tag_levels = "A") &
-  theme(
-    plot.tag = element_text(size = 14, face = "bold")
-  )
-
-
-
-ggsave(
-  filename = file.path(fig_path, "Figure5.png"),
-  plot = pareto_main, 
-  width =10,
-  height = 8,
-  units = "in", 
-  dpi = 600
-)
-
-ggsave(
-  filename = file.path(fig_path, "Figure5.pdf"),
-  plot = pareto_main, 
-  width =10,
-  height =8,
-  units = "in", 
-  device = cairo_pdf
-)
-
-
-
-######## FINAL FIGURE S8 (pareto optimizaion) #############
-pareto_A_leg <- pareto_A_supp +
-  theme(
-    legend.position = c(1.02, 0.5),
-    legend.justification = c(0, 0.5),
-    plot.margin = margin(b = 10, r = 90)
-  )
-
-pareto_B_leg <- pareto_B_supp +
-  theme(
-    strip.text.x = element_blank(),
-    legend.position = c(1.02, 0.5),
-    legend.justification = c(0, 0.5),
-    plot.margin = margin(r = 80)
-  )
-
-
-pareto_supp <- (pareto_A_leg / pareto_B_leg) +
-  plot_layout(heights = c(0.8, 1.2)) +
-  plot_annotation(tag_levels = "A") &
-  theme(
-    plot.tag = element_text(size = 14, face = "bold")
-  )
-pareto_supp
-
-
-
-
-ggsave(
-  filename = file.path(fig_path, "FigureS8.png"),
-  plot = pareto_supp, 
-  width =13,
-  height = 8,
-  units = "in", 
-  dpi = 600
-)
-
-ggsave(
-  filename = file.path(fig_path, "FigureS8.pdf"),
-  plot = pareto_supp, 
-  width =13,
-  height =8,
-  units = "in", 
-  device = cairo_pdf
-)
 
