@@ -88,91 +88,45 @@ theme_fig <- theme_bw(base_size = 10) +
     
   )
 
-######## FIGURE 1       (questionnaires plots) ##########
+######## FIGURE 1   and S1    (questionnaires plots) ##########
 
 path <- "C:/Users/stefanin/Dropbox/WSL_PhD/Projects/Hybridization2/questionnaires"
 file <- file.path(path, "Questionnaire_pag1_summary.xlsx")
 dat <- read_excel(file, sheet = 1)
 
 dat <- dat %>%
-  mutate(
-    respondent_group = str_to_title(respondent_group),
-    answer_label = factor(
-      answer_label,
-      levels = c("does_not_apply", "partially_applies", "assumed", "applies", "missing_or_invalid", "unknown"),
-      labels = c("Does not apply", "Partially applies", "Assumed", "Applies", "Missing", "Unknown")
-    )
-  )
-
+  mutate(respondent_group = str_to_title(respondent_group), answer_label = factor(answer_label,
+                                                                                  levels = c("does_not_apply", "partially_applies", "assumed", "applies", "missing_or_invalid", "unknown"),
+                                                                                  labels = c("Does not apply", "Partially applies", "Assumed", "Applies", "Missing", "Unknown")))
 
 dat_plot <- dat %>%
   filter(answer_label != "Missing")%>%
-  mutate(
-    respondent_group = factor(respondent_group, levels = c("Forester", "Researcher")),
-    answer_label = factor(
-      answer_label,
-      levels = c("Does not apply", "Partially applies", "Assumed", "Applies", "Unknown")
-    )
-  )
+  mutate(respondent_group = factor(respondent_group, levels = c("Forester", "Researcher")), answer_label = factor(
+    answer_label, levels = c("Does not apply", "Partially applies", "Assumed", "Applies", "Unknown")))
 
-
-############ FISHER TEST ON FORESTERS/RESEARCHERS ANSWERS 
+############ FISHER TEST ON FORESTERS/RESEARCHERS ANSWERS
 library(dplyr)
 library(tidyr)
 library(purrr)
 library(broom)
 
 dat_test <- dat_plot %>%
-  mutate(
-    response_binary = case_when(
-      answer_label %in% c("Applies", "Partially applies") ~ "Positive",
-      answer_label %in% c("Does not apply") ~ "Negative",
-      TRUE ~ NA_character_
-    )
-  ) %>%
+  mutate(response_binary = case_when(answer_label %in% c("Applies", "Partially applies") ~ "Positive",
+                                     answer_label %in% c("Does not apply") ~ "Negative", TRUE ~ NA_character_)) %>%
   filter(!is.na(response_binary)) %>%
-  group_by(
-    question_type,
-    question_group,
-    question,
-    species,
-    respondent_group,
-    response_binary
-  ) %>%
-  summarise(
-    n = sum(n),
-    .groups = "drop"
-  )
-
+  group_by(question_type, question_group, question, species, respondent_group, response_binary) %>%
+  summarise(n = sum(n), .groups = "drop")
 
 # complete combinations to avoid uncomplete data
 dat_test_complete <- dat_test %>%
-  group_by(
-    question_type,
-    question_group,
-    question,
-    species,
-    respondent_group
-  ) %>%
-  complete(
-    response_binary = c("Positive", "Negative"),
-    fill = list(n = 0)
-  ) %>%
+  group_by(question_type, question_group, question, species, respondent_group) %>%
+  complete(response_binary = c("Positive", "Negative"), fill = list(n = 0)) %>%
   ungroup()
 
 ## filter valid tests
 results_fisher <- dat_test_complete %>%
-  pivot_wider(
-    names_from = response_binary,
-    values_from = n,
-    values_fill = 0
-  ) %>%
-  group_by(
-    question_type,
-    question_group,
-    question,
-    species
-  ) %>%
+  pivot_wider(names_from = response_binary, values_from = n, values_fill = 0) %>%
+  group_by(question_type, question_group, question, species) %>%
   filter(n_distinct(respondent_group) == 2) %>%
   group_modify(~{
     
@@ -183,140 +137,63 @@ results_fisher <- dat_test_complete %>%
     
     # skip empty tables
     if (sum(tab) == 0) {
-      return(tibble(
-        p_value = NA_real_,
-        odds_ratio = NA_real_
-      ))
+      return(tibble(p_value = NA_real_, odds_ratio = NA_real_))
     }
     
     test <- fisher.test(tab)
     
-    tibble(
-      p_value = test$p.value,
-      odds_ratio = unname(test$estimate)
-    )
+    tibble(p_value = test$p.value, odds_ratio = unname(test$estimate))
   }) %>%
   ungroup() %>%
-  mutate(
-    p_adjust = p.adjust(p_value, method = "BH")
-  ) %>%
+  mutate(p_adjust = p.adjust(p_value, method = "BH")) %>%
   arrange(p_adjust)
 
-
-ggplot(results_fisher,
-       aes(
-         x = log2(odds_ratio),
-         y = fct_reorder(question, log2(odds_ratio)),
-         color = p_adjust < 0.05
-       )) +
+ggplot(results_fisher, aes(x = log2(odds_ratio), y = fct_reorder(question, log2(odds_ratio)), color = p_adjust < 0.05)) +
   geom_point(size = 3) +
-  geom_vline(xintercept = 0,
-             linetype = "dashed") +
+  geom_vline(xintercept = 0, linetype = "dashed") +
   facet_grid(question_type ~ species)+
-  labs(
-    x = "Log2 odds ratio\n(Foresters more positive →)",
-    y = NULL
-  ) +
+  labs(x = "Log2 odds ratio\n(Foresters more positive →)", y = NULL) +
   theme_bw()
 
 ######### SPLIT RESEARCHERS AND FORESTERS
 
 dat_div <- dat_plot %>%
-  mutate(
-    answer_side = case_when(
-      answer_label %in% c("Does not apply") ~ -1,
-      answer_label %in% c("Assumed", "Partially applies","Applies", "Unknown") ~ 1
-    ),
-    prop_div = proportion * answer_side,
-    group_question = paste(respondent_group, question, sep = " — ")
-  )
-
+  mutate(answer_side = case_when(answer_label %in% c("Does not apply") ~ -1,
+                                 answer_label %in% c("Assumed", "Partially applies","Applies", "Unknown") ~ 1), prop_div = proportion * answer_side,
+         group_question = paste(respondent_group, question, sep = " — "))
 
 dat_div <- dat_div %>%
-  mutate(
-    respondent_short = recode(
-      respondent_group,
-      "Forester" = "F",
-      "Researcher" = "R"
-    ),
-    question = str_wrap(question, width = 45),
-    group_question = respondent_short
-  )
-
+  mutate(respondent_short = recode(respondent_group, "Forester" = "F", "Researcher" = "R"),
+         question = str_wrap(question, width = 45), group_question = respondent_short)
 
 ## set order based on Applies % of researchers
 question_order_existing <- dat_div %>%
-  filter(
-    str_detect(question_type, "existing introductions"),
-    respondent_group == "Researcher",
-    answer_label == "Applies"
-  ) %>%
+  filter(str_detect(question_type, "existing introductions"), respondent_group == "Researcher", answer_label == "Applies") %>%
   group_by(species, question_group, question) %>%
   summarise(prop_applies_researcher = sum(proportion, na.rm = TRUE), .groups = "drop")
 
 # join back the order
 dat_div_existing <- dat_div %>%
   filter(str_detect(question_type, "existing introductions")) %>%
-  left_join(
-    question_order_existing,
-    by = c("species", "question_group", "question")
-  ) %>%
-  mutate(
-    prop_applies_researcher = replace_na(prop_applies_researcher, 0),
-    question_ord = fct_reorder(
-      question,
-      prop_applies_researcher,
-      .fun = mean,
-      .desc = TRUE
-    )
-  )
+  left_join(question_order_existing, by = c("species", "question_group", "question")) %>%
+  mutate(prop_applies_researcher = replace_na(prop_applies_researcher, 0), question_ord = fct_reorder(question,
+                                                                                                      prop_applies_researcher, .fun = mean, .desc = TRUE))
 
-
-p_existing <- ggplot(
-  dat_div_existing %>% filter(answer_label != "Unknown"),
-  aes(
-    x = prop_div,
-    y = fct_rev(fct_inorder(group_question)),
-    fill = answer_label
-  )
-) +
+p_existing <- ggplot(dat_div_existing %>% filter(answer_label != "Unknown"), aes(x = prop_div,
+                                                                                 y = fct_rev(fct_inorder(group_question)), fill = answer_label)) +
   geom_col(width = 0.75, color = "white", linewidth = 0.2) +
   geom_vline(xintercept = 0, linewidth = 0.3) +
-  facet_nested(
-    question_group + question_ord ~ species,
-    scales = "free_y",
-    space = "free_y",
-    switch = "y"
-  ) +
-  scale_x_continuous(
-    labels = function(x) scales::percent(abs(x)),
-    limits = c(-1, 1)
-  ) +
-  scale_fill_manual(
-    values = c(
-      "Applies" = "#009E73",
-      "Partially applies" = "#78C679",
-      "Assumed" = "#0072B2",
-      "Does not apply" = "#CC79A7",
-      "Unknown" = "#999999"
-    ))+
-  labs(
-    x = "Percentage of answers",
-    y = NULL,
-    fill = "Answer category"
-  ) +
+  facet_nested(question_group + question_ord ~ species, scales = "free_y", space = "free_y", switch = "y") +
+  scale_x_continuous(labels = function(x) scales::percent(abs(x)), limits = c(-1, 1)) +
+  scale_fill_manual(values = c("Applies" = "#009E73", "Partially applies" = "#78C679", "Assumed" = "#0072B2",
+                               "Does not apply" = "#CC79A7", "Unknown" = "#999999"))+
+  labs(x = "Percentage of answers", y = NULL, fill = "Answer category") +
   theme_bw() +
-  theme(
-    strip.background = element_blank(),
-    strip.placement = "outside",
-    strip.text.y.left = element_text(angle = 0, hjust = 1),
-    strip.text.y = element_text(angle = 90),
-    axis.title.y = element_blank(),
-    legend.position = "bottom"
-  )
+  theme(strip.background = element_blank(), strip.placement = "outside",
+        strip.text.y.left = element_text(angle = 0, hjust = 1), strip.text.y = element_text(angle = 90),
+        axis.title.y = element_blank(), legend.position = "bottom")
 
 p_existing
-
 
 ########## FIGURE 1
 
@@ -324,156 +201,66 @@ library(tidytext)
 library(tidyr)
 
 dat_plot <- dat_plot %>%
-  mutate(
-    answer_side = case_when(
-      answer_label %in% c("Does not apply", "Unknown") ~ -1,
-      answer_label %in% c("Assumed", "Partially applies","Applies") ~ 1
-    ),
-    prop_div = proportion * answer_side
-  )
+  mutate(answer_side = case_when(answer_label %in% c("Does not apply", "Unknown") ~ -1,
+                                 answer_label %in% c("Assumed", "Partially applies","Applies") ~ 1), prop_div = proportion * answer_side)
 
 dat_existing_sum <- dat_plot %>%
   filter(str_detect(question_type, "Assessment of the existing introductions based on presentations and your own experience")) %>%
-  group_by(question_type,species,question_group,question_id,question,answer_label
-  ) %>%
-  summarise(
-    n = sum(n, na.rm = TRUE),
-    .groups = "drop"
-  ) %>%
+  group_by(question_type,species,question_group,question_id,question,answer_label) %>%
+  summarise(n = sum(n, na.rm = TRUE), .groups = "drop") %>%
   group_by(question_type, species, question_group, question_id, question) %>%
-  mutate(
-    proportion = n / sum(n, na.rm = TRUE),
-    answer_side = case_when(
-      answer_label %in% c("Does not apply","Unknown") ~ -1,
-      answer_label %in% c("Assumed", "Partially applies", "Applies") ~ 1
-    ),
-    prop_div = proportion * answer_side
-  ) %>%
+  mutate(proportion = n / sum(n, na.rm = TRUE), answer_side = case_when(answer_label %in% c("Does not apply","Unknown") ~ -1,
+                                                                        answer_label %in% c("Assumed", "Partially applies", "Applies") ~ 1), prop_div = proportion * answer_side) %>%
   ungroup()
 
-
 question_order_ref <- dat_existing_sum %>%
-  filter(
-    species == "Oriental beech from the Greater Caucasus",
-    answer_label %in% c("Applies", "Partially applies")
-  ) %>%
+  filter(species == "Oriental beech from the Greater Caucasus", answer_label %in% c("Applies", "Partially applies")) %>%
   group_by(question_type, question_group, question_id, question) %>%
-  summarise(
-    prop_positive = sum(proportion, na.rm = TRUE),
-    .groups = "drop"
-  ) %>%
+  summarise(prop_positive = sum(proportion, na.rm = TRUE), .groups = "drop") %>%
   arrange(question_group, desc(prop_positive), question_id)
 
-
 dat_existing_plot <- dat_existing_sum %>%
-  left_join(
-    question_order_ref %>%
-      select(question_type, question_group, question_id, prop_positive),
-    by = c("question_type", "question_group", "question_id")
-  ) %>%
-  mutate(
-    prop_positive = replace_na(prop_positive, 0),
-    
-    question_ord = reorder_within(
-      question,
-      prop_positive,
-      interaction(question_type, question_group),
-      fun = mean,
-      .desc = TRUE
-    )
-  )
+  left_join(question_order_ref %>%
+              select(question_type, question_group, question_id, prop_positive),
+            by = c("question_type", "question_group", "question_id")) %>%
+  mutate(prop_positive = replace_na(prop_positive, 0), question_ord = reorder_within(question, prop_positive,
+                                                                                     interaction(question_type, question_group), fun = mean, .desc = TRUE))
 
 ## reorder question group
-dat_existing_plot$question_group <- factor(
-  dat_existing_plot$question_group,
-  levels = unique(
-    dat_plot$question_group[
-      str_detect(dat_plot$question_type, "Assessment of the existing introductions based on presentations and your own experience")
-    ]
-  )
-)
+dat_existing_plot$question_group <- factor(dat_existing_plot$question_group, levels = unique(dat_plot$question_group[
+  str_detect(dat_plot$question_type, "Assessment of the existing introductions based on presentations and your own experience")]))
 
-facilitator_groups <- c(
-  "Climate change extremes",
-  "Use in forestry",
-  "Genetic risks and benefits"
-)
+facilitator_groups <- c("Climate change extremes", "Use in forestry", "Genetic risks and benefits")
 
 dat_div_existing2 <- dat_existing_plot %>%
-  mutate(
-    am_role = if_else(
-      question_group %in% facilitator_groups,
-      "Facilitate assisted migration",
-      "Barriers to assisted migration"
-    ),
-    am_role = factor(
-      am_role,
-      levels = c(
-        "Facilitate assisted migration",
-        "Barriers to assisted migration"
-      )
-    )
-  )
+  mutate(am_role = if_else(question_group %in% facilitator_groups, "Facilitate assisted migration",
+                           "Barriers to assisted migration"), am_role = factor(am_role, levels = c("Facilitate assisted migration",
+                                                                                                   "Barriers to assisted migration")))
 
-
-# plot 
-p_existing <- ggplot(
-  dat_div_existing2,
-  aes(
-    x = prop_div,
-    y = question_ord,
-    fill = answer_label
-  )
-) +
+# plot
+p_existing <- ggplot(dat_div_existing2, aes(x = prop_div, y = question_ord, fill = answer_label)) +
   geom_col(width = 0.75, color = "white", linewidth = 0.2) +
   geom_vline(xintercept = 0, linewidth = 0.3) +
-  facet_nested(
-    question_group ~ species,
-    scales = "free_y",
-    space = "free_y",
-    switch = "y", 
-    labeller =  labeller(question_group = c("Invasive potential"="Invasive potential          ", 
-                                            "Pests and diseases" = "Pests and diseases      ", 
-                                            "Legal status" = "Legal status                    "), 
-                         species = c("European beech in the Rhine valley" = "European beech\nin the Rhine valley", 
-                                     "Oriental beech from the Greater Caucasus" = "Oriental beech\nfrom the Greater Caucasus"))
-  ) +
+  facet_nested(question_group ~ species, scales = "free_y", space = "free_y", switch = "y",
+               labeller =  labeller(question_group = c("Invasive potential"="Invasive potential          ",
+                                                       "Pests and diseases" = "Pests and diseases      ",
+                                                       "Legal status" = "Legal status                    "),
+                                    species = c("European beech in the Rhine valley" = "European beech\nin the Rhine valley",
+                                                "Oriental beech from the Greater Caucasus" = "Oriental beech\nfrom the Greater Caucasus"))) +
   scale_y_reordered(drop = TRUE)+
-  scale_x_continuous(
-    labels = function(x) scales::percent(abs(x)),
-    limits = c(-1, 1)
-  ) +
-  scale_fill_manual(
-    values = c(
-      "Applies" = "#009E73",
-      "Partially applies" = "#78C679",
-      "Assumed" = "#0072B2",
-      "Does not apply" = "#CC79A7",
-      "Unknown" = "#999999"
-    ),guide = guide_legend(title.position = "top" ))+
-  labs(
-    x = "Percentage of answers",
-    y = NULL,
-    fill = "Answer category", 
-    #tag = "A"
+  scale_x_continuous(labels = function(x) scales::percent(abs(x)), limits = c(-1, 1)) +
+  scale_fill_manual(values = c("Applies" = "#009E73", "Partially applies" = "#78C679", "Assumed" = "#0072B2",
+                               "Does not apply" = "#CC79A7", "Unknown" = "#999999"),guide = guide_legend(title.position = "top" ))+
+  labs(x = "Percentage of answers", y = NULL, fill = "Answer category",
+       #tag = "A"
   ) +
   theme_fig +
-  theme(
-    ggh4x.facet.nestline = element_line(linewidth = 1),
-    strip.background = element_blank(),
-    strip.placement = "outside",
-    strip.text.y.left = element_text(angle = 0, hjust =0),
-    strip.text.y = element_text(angle = 90),
-    axis.title.y = element_blank(),
-    legend.position = "bottom",
-    plot.tag = element_text(size = 14,face = "bold"),
-    plot.tag.position = c(0.01, 0.99), 
-    
-  )
-
+  theme(ggh4x.facet.nestline = element_line(linewidth = 1), strip.background = element_blank(), strip.placement = "outside",
+        strip.text.y.left = element_text(angle = 0, hjust =0), strip.text.y = element_text(angle = 90),
+        axis.title.y = element_blank(), legend.position = "bottom", plot.tag = element_text(size = 14,face = "bold"),
+        plot.tag.position = c(0.01, 0.99),)
 
 p_existing
-
 
 ## split and remove "others"
 p_A <- p_existing %+%
@@ -490,22 +277,10 @@ p_final <- p_A / p_B +
 
 p_final
 
-ggsave(
-  filename = file.path(fig_path, "Figure1.png"),
-  plot = p_final,
-  width = 10.5,
-  height = 12,
-  units = "in"
-)
+ggsave(filename = file.path(fig_path, "Figure1.png"), plot = p_final, width = 10.5, height = 12, units = "in")
 
-ggsave(
-  filename = file.path(fig_path, "Figure1.pdf"),
-  plot = p_final,
-  width = 10.5,
-  height = 12,
-  units = "in",
-  device = cairo_pdf
-)
+ggsave(filename = file.path(fig_path, "Figure1.pdf"), plot = p_final, width = 10.5, height = 12, units = "in",
+       device = cairo_pdf)
 
 ##### future introductions
 
@@ -513,158 +288,65 @@ ggsave(
 
 dat_future_sum <- dat_plot %>%
   filter(str_detect(question_type, "Assessment of future introductions" )) %>%
-  group_by(question_type,species,question_group,question_id,question,answer_label
-  ) %>%
-  summarise(
-    n = sum(n, na.rm = TRUE),
-    .groups = "drop"
-  ) %>%
+  group_by(question_type,species,question_group,question_id,question,answer_label) %>%
+  summarise(n = sum(n, na.rm = TRUE), .groups = "drop") %>%
   group_by(question_type, species, question_group, question_id, question) %>%
-  mutate(
-    proportion = n / sum(n, na.rm = TRUE),
-    answer_side = case_when(
-      answer_label %in% c("Does not apply","Unknown") ~ -1,
-      answer_label %in% c("Assumed", "Partially applies", "Applies") ~ 1
-    ),
-    prop_div = proportion * answer_side
-  ) %>%
+  mutate(proportion = n / sum(n, na.rm = TRUE), answer_side = case_when(answer_label %in% c("Does not apply","Unknown") ~ -1,
+                                                                        answer_label %in% c("Assumed", "Partially applies", "Applies") ~ 1), prop_div = proportion * answer_side) %>%
   ungroup()
 
-
 question_order_ref <- dat_future_sum %>%
-  filter(
-    species == "Oriental beech from the Greater Caucasus",
-    answer_label %in% c("Applies", "Partially applies")
-  ) %>%
+  filter(species == "Oriental beech from the Greater Caucasus", answer_label %in% c("Applies", "Partially applies")) %>%
   group_by(question_type, question_group, question_id, question) %>%
-  summarise(
-    prop_positive = sum(proportion, na.rm = TRUE),
-    .groups = "drop"
-  ) %>%
+  summarise(prop_positive = sum(proportion, na.rm = TRUE), .groups = "drop") %>%
   arrange(question_group, desc(prop_positive), question_id)
 
-
 dat_future_plot <- dat_future_sum %>%
-  left_join(
-    question_order_ref %>%
-      select(question_type, question_group, question_id, prop_positive),
-    by = c("question_type", "question_group", "question_id")
-  ) %>%
-  mutate(
-    prop_positive = replace_na(prop_positive, 0),
-    
-    question_ord = reorder_within(
-      question,
-      prop_positive,
-      interaction(question_type, question_group),
-      fun = mean,
-      .desc = TRUE
-    )
-  )
+  left_join(question_order_ref %>%
+              select(question_type, question_group, question_id, prop_positive),
+            by = c("question_type", "question_group", "question_id")) %>%
+  mutate(prop_positive = replace_na(prop_positive, 0), question_ord = reorder_within(question, prop_positive,
+                                                                                     interaction(question_type, question_group), fun = mean, .desc = TRUE))
 
 ## reorder question group
-dat_future_plot$question_group <- factor(
-  dat_future_plot$question_group,
-  levels = unique(
-    dat_plot$question_group[
-      str_detect(dat_plot$question_type, "Assessment of future introductions")
-    ]
-  )
-)
-
+dat_future_plot$question_group <- factor(dat_future_plot$question_group, levels = unique(dat_plot$question_group[
+  str_detect(dat_plot$question_type, "Assessment of future introductions")]))
 
 ## reorder question group
-dat_future_plot$question_group <- factor(
-  dat_future_plot$question_group,
-  levels = unique(
-    dat_plot$question_group[
-      str_detect(dat_plot$question_type, "Assessment of future introductions")
-    ]
-  )
-)
+dat_future_plot$question_group <- factor(dat_future_plot$question_group, levels = unique(dat_plot$question_group[
+  str_detect(dat_plot$question_type, "Assessment of future introductions")]))
 
-facilitator_groups <- c(
-  "Climate change extremes",
-  "Use in forestry",
-  "Genetic risks and benefits"
-)
+facilitator_groups <- c("Climate change extremes", "Use in forestry", "Genetic risks and benefits")
 
 dat_future_plot2 <- dat_future_plot %>%
-  mutate(
-    am_role = if_else(
-      question_group %in% facilitator_groups,
-      "Facilitate assisted migration",
-      "Barriers to assisted migration"
-    ),
-    am_role = factor(
-      am_role,
-      levels = c(
-        "Facilitate assisted migration",
-        "Barriers to assisted migration"
-      )
-    )
-  )
-
-
+  mutate(am_role = if_else(question_group %in% facilitator_groups, "Facilitate assisted migration",
+                           "Barriers to assisted migration"), am_role = factor(am_role, levels = c("Facilitate assisted migration",
+                                                                                                   "Barriers to assisted migration")))
 
 # plot (remove "other")
-p_future <- ggplot(
-  subset(dat_future_plot2,question!= "Other"),
-  aes(
-    x = prop_div,
-    y = question_ord,
-    fill = answer_label
-  )
-) +
+p_future <- ggplot(subset(dat_future_plot2,question!= "Other"), aes(x = prop_div, y = question_ord, fill = answer_label)) +
   geom_col(width = 0.75, color = "white", linewidth = 0.2) +
   geom_vline(xintercept = 0, linewidth = 0.3) +
-  facet_nested(
-    question_group ~ species,
-    scales = "free_y",
-    space = "free_y",
-    switch = "y", 
-    labeller = labeller(question_group = c("Invasive potential"="Invasive potential           ", 
-                                           "Pests and diseases" = "Pests and diseases       ", 
-                                           "Legal status" = "Legal status                     "), 
-                        species = c("Reasons to introduce more Oriental beech from the Greater Caucasus" = "Reasons to introduce more Oriental\nbeech from the Greater Caucasus", 
-                                    "Reasons to introduce “other Oriental beeches”, which one?" = "Reasons to introduce “other\nOriental beeches” (which one)?"))
-  ) +
+  facet_nested(question_group ~ species, scales = "free_y", space = "free_y", switch = "y",
+               labeller = labeller(question_group = c("Invasive potential"="Invasive potential           ",
+                                                      "Pests and diseases" = "Pests and diseases       ",
+                                                      "Legal status" = "Legal status                     "),
+                                   species = c("Reasons to introduce more Oriental beech from the Greater Caucasus" = "Reasons to introduce more Oriental\nbeech from the Greater Caucasus",
+                                               "Reasons to introduce “other Oriental beeches”, which one?" = "Reasons to introduce “other\nOriental beeches” (which one)?"))) +
   scale_y_reordered(drop = TRUE)+
-  scale_x_continuous(
-    labels = function(x) scales::percent(abs(x)),
-    limits = c(-1, 1)
-  ) +
-  scale_fill_manual(
-    values = c(
-      "Applies" = "#009E73",
-      "Partially applies" = "#78C679",
-      "Assumed" = "#0072B2",
-      "Does not apply" = "#CC79A7",
-      "Unknown" = "#999999"
-    )
-  )+
-  labs(
-    x = "Percentage of answers",
-    y = NULL,
-    fill = "Answer category", 
-    tag = "B"
-  ) +
+  scale_x_continuous(labels = function(x) scales::percent(abs(x)), limits = c(-1, 1)) +
+  scale_fill_manual(values = c("Applies" = "#009E73", "Partially applies" = "#78C679", "Assumed" = "#0072B2",
+                               "Does not apply" = "#CC79A7", "Unknown" = "#999999"))+
+  labs(x = "Percentage of answers", y = NULL, fill = "Answer category", tag = "B") +
   theme_fig +
-  theme(
-    ggh4x.facet.nestline = element_line(linewidth = 1),
-    strip.background = element_blank(),
-    strip.placement = "outside",
-    strip.text.y.left = element_text(angle = 0, hjust =0),
-    strip.text.y = element_text(angle = 90),
-    axis.title.y = element_blank(),
-    legend.position = "bottom",
-    plot.tag = element_text(size = 14,face = "bold"),
-    plot.tag.position = c(0.01, 0.99), 
-  )
-
+  theme(ggh4x.facet.nestline = element_line(linewidth = 1), 
+        strip.background = element_blank(), strip.placement = "outside",
+        strip.text.y.left = element_text(angle = 0, hjust =0), strip.text.y = element_text(angle = 90),
+        axis.title.y = element_blank(), legend.position = "bottom", 
+        plot.tag = element_text(size = 14,face = "bold"),
+        plot.tag.position = c(0.01, 0.99))
 
 p_future
-
 
 ## split and remove "others"
 p_A <- p_future %+%
@@ -673,7 +355,8 @@ p_A <- p_future %+%
 
 p_B <- p_future %+%
   filter(dat_future_plot2, question!= "Other"&am_role == "Barriers to assisted migration") +
-  labs(tag= "B")
+  labs(tag= "B") +
+  guides(fill = "none") ## remove legend
 
 p_final <- p_A / p_B +
   plot_layout(guides = "collect",heights = c(1, 1), widths = c(1,1)) &
@@ -682,22 +365,11 @@ p_final <- p_A / p_B +
 p_final
 
 
-ggsave(
-  filename = file.path(fig_path, "FigureS1.png"),
-  plot = p_final,
-  width = 11,
-  height = 12,
-  units = "in"
-)
+ggsave(filename = file.path(fig_path, "FigureS1.png"), plot = p_final, width = 11.5, height = 12, units = "in")
 
-ggsave(
-  filename = file.path(fig_path, "FigureS1.pdf"),
-  plot = p_final,
-  width = 11,
-  height = 12,
-  units = "in",
-  device = cairo_pdf
-)
+ggsave(filename = file.path(fig_path, "FigureS1.pdf"), plot = p_final, width = 11.5, height = 12, units = "in",
+       device = cairo_pdf)
+
 
 ######## FIGURE 2A      (starting scenarios) ##########
 
@@ -2443,9 +2115,6 @@ suppressPackageStartupMessages({
 })
 
 # relative to the project root (repo or Dropbox project folder)
-res_path <- "output/analysis/revision"                            # Final_dataset_replicate_level.RDS
-fig_path <- "manuscript/Revision_EvoA/Figures_manuscript_revision"
-dir.create(fig_path, recursive = TRUE, showWarnings = FALSE)
 
 SEL <- "Wint > Wf1 > Wres"         # selection scenario shown in the main figure
 
@@ -2651,7 +2320,7 @@ draw_fig5 <- function() {
 }
 
 # ---- save 
-W <- 10; H <- 8.5
+W <- 8; H <- 7
 png(file.path(fig_path, "Figure5.png"), width = W, height = H, units = "in", res = 600)
 draw_fig5(); invisible(dev.off())
 cairo_pdf(file.path(fig_path, "Figure5.pdf"), width = W, height = H)
@@ -2782,9 +2451,7 @@ suppressPackageStartupMessages({
 })
 
 
-
-SEL <- c("Wres > Wf1 > Wint",
-         "Wf1 > Wres = Wint")
+SEL <- c("Wres > Wf1 > Wint","Wf1 > Wres = Wint")
 
 selection_labs <- c(
   "Wres > Wf1 > Wint" = "W[Res]~'>'~W[F1]~'>'~W[Int]",
@@ -2882,7 +2549,7 @@ pA <- ggplot() +
                          name = "Introduction intensity") +
   scale_x_continuous(expand = c(0, 0), limits = c(0, NA)) +
   scale_y_continuous(expand = c(0, 0), limits = c(0, NA)) +
-  facet_nested(~ selection_type + selection_strength,
+  facet_nested(cols = vars(selection_type, selection_strength),
                labeller = labeller(
                  selection_type = as_labeller(selection_labs, label_parsed),
                  selection_strength = strength_labs
@@ -2925,7 +2592,7 @@ b_dat[, col := factor(
 no_intro <- smry[
   configuration == "No introduction" &
     selection_type %in% SEL &
-    year == 100,
+    year %in% ZOOM_YEARS,
   .(intensity = levels(b_dat$intensity)),
   by = .(selection_type, selection_strength, year, med_NW)
 ]
@@ -3028,7 +2695,7 @@ draw_fig5 <- function() {
 }
 
 # ---- save 
-W <- 20; H <- 8.5
+W <- 13; H <- 7
 png(file.path(fig_path, "FigureS8.png"), width = W, height = H, units = "in", res = 600)
 draw_fig5(); invisible(dev.off())
 cairo_pdf(file.path(fig_path, "FigureS8.pdf"), width = W, height = H)
